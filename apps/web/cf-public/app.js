@@ -105,8 +105,14 @@ async function renderTitle(id) {
       api(`/titles/${encodeURIComponent(id)}`),
       api(`/titles/${encodeURIComponent(id)}/chapters?order=desc`),
     ]);
-    const list = chaps.chapters || [];
-    const firstCh = list[list.length - 1] || list[0];
+    const allChapters = chaps.chapters || [];
+    const firstCh = allChapters[allChapters.length - 1] || allChapters[0];
+    const latestCh = allChapters[0];
+    let sortDesc = true;
+    let filterText = "";
+    let pageIdx = 0;
+    const PAGE_SIZE = 50;
+
     mainEl.innerHTML = `
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px;">
         <img src="${esc(detail.coverUrl)}" alt="" style="width:150px;border-radius:12px;object-fit:cover;" />
@@ -115,27 +121,86 @@ async function renderTitle(id) {
           <p style="color:var(--muted);font-size:13px;margin:0 0 12px;">${esc((detail.genres || []).slice(0, 5).join(" • "))}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             ${firstCh ? `<button type="button" class="btn-w" id="readFirstBtn">Read Ch. ${esc(firstCh.chapter || "1")}</button>` : ""}
+            ${latestCh && latestCh.id !== firstCh?.id ? `<button type="button" class="btn-d" id="readLatestBtn">Latest Ch. ${esc(latestCh.chapter || "?")}</button>` : ""}
             <button type="button" class="btn-d" id="saveLibBtn">+ Save to Library</button>
           </div>
           <p style="color:#ccc;font-size:13px;line-height:1.5;">${esc(detail.description)}</p>
         </div>
       </div>
-      <h2 class="section-title">Chapters (${list.length})</h2>
-      <div id="chapList">${list.map((c) => `
-        <div class="chapter-item" data-ch-id="${esc(c.id)}">
-          <span><strong>Chapter ${esc(c.chapter || "?")}</strong> ${c.title ? `— ${esc(c.title)}` : ""}</span>
-          <span style="color:var(--muted);font-size:12px;">${esc(c.scanlationGroup || "")}</span>
-        </div>`).join("")}</div>
+      <h2 class="section-title">Chapters (${allChapters.length})</h2>
+      <div class="chap-toolbar">
+        <input id="chapFilterInput" class="chap-filter" type="search" placeholder="Jump to chapter # or title..." />
+        <button type="button" id="chapSortBtn" class="btn-d">Newest ↓</button>
+      </div>
+      <div id="chapRanges" class="chap-ranges"></div>
+      <div id="chapList"></div>
     `;
+
+    const drawChapters = () => {
+      const ordered = sortDesc ? allChapters : [...allChapters].reverse();
+      const q = filterText.trim().toLowerCase();
+      const filtered = q
+        ? ordered.filter((c) => `${c.chapter || ""} ${c.title || ""}`.toLowerCase().includes(q))
+        : ordered;
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (pageIdx >= totalPages) pageIdx = 0;
+
+      const rangesEl = document.getElementById("chapRanges");
+      if (filtered.length > PAGE_SIZE) {
+        rangesEl.innerHTML = Array.from({ length: totalPages }, (_, i) => {
+          const slice = filtered.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE);
+          const a = slice[0]?.chapter || String(i * PAGE_SIZE + 1);
+          const b = slice[slice.length - 1]?.chapter || String((i + 1) * PAGE_SIZE);
+          const label = a === b ? `Ch. ${a}` : `${a} – ${b}`;
+          return `<button type="button" class="range-pill ${i === pageIdx ? "active" : ""}" data-page="${i}">${esc(label)}</button>`;
+        }).join("");
+        rangesEl.querySelectorAll("[data-page]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            pageIdx = Number(btn.dataset.page);
+            drawChapters();
+          });
+        });
+      } else {
+        rangesEl.innerHTML = "";
+      }
+
+      const visible = filtered.slice(pageIdx * PAGE_SIZE, (pageIdx + 1) * PAGE_SIZE);
+      const listEl = document.getElementById("chapList");
+      listEl.innerHTML = visible.length
+        ? visible.map((c) => `
+            <div class="chapter-item" data-ch-id="${esc(c.id)}">
+              <span><strong>Chapter ${esc(c.chapter || "?")}</strong> ${c.title ? `— ${esc(c.title)}` : ""}</span>
+              <span style="color:var(--muted);font-size:12px;">${esc(c.scanlationGroup || "")}</span>
+            </div>`).join("")
+        : `<p style="color:var(--muted);">No matching chapters.</p>`;
+
+      listEl.querySelectorAll("[data-ch-id]").forEach((el) => {
+        el.addEventListener("click", () => { location.hash = `#read/${encodeURIComponent(el.dataset.chId)}`; });
+      });
+    };
+
+    drawChapters();
+    document.getElementById("chapFilterInput")?.addEventListener("input", (e) => {
+      filterText = e.target.value;
+      pageIdx = 0;
+      drawChapters();
+    });
+    document.getElementById("chapSortBtn")?.addEventListener("click", (e) => {
+      sortDesc = !sortDesc;
+      e.target.textContent = sortDesc ? "Newest ↓" : "Oldest ↑";
+      pageIdx = 0;
+      drawChapters();
+    });
     document.getElementById("readFirstBtn")?.addEventListener("click", () => {
       location.hash = `#read/${encodeURIComponent(firstCh.id)}`;
+    });
+    document.getElementById("readLatestBtn")?.addEventListener("click", () => {
+      location.hash = `#read/${encodeURIComponent(latestCh.id)}`;
     });
     document.getElementById("saveLibBtn")?.addEventListener("click", () => {
       Storage.saveToLibrary(detail);
       document.getElementById("saveLibBtn").textContent = "✓ Saved";
-    });
-    document.querySelectorAll("[data-ch-id]").forEach((el) => {
-      el.addEventListener("click", () => { location.hash = `#read/${encodeURIComponent(el.dataset.chId)}`; });
     });
   } catch (e) {
     mainEl.innerHTML = `<p style="color:#ff453a;">Failed to load series: ${esc(e.message)}</p>`;
@@ -147,27 +212,47 @@ async function renderReader(chapterId) {
   mainEl.innerHTML = `<div class="loader">Loading chapter pages...</div>`;
   try {
     const data = await api(`/chapters/${encodeURIComponent(chapterId)}/pages`);
+    const chapsData = await api(`/titles/${encodeURIComponent(data.title.id)}/chapters?order=desc`).catch(() => ({ chapters: [] }));
+    const chList = chapsData.chapters || [];
+    const optionsHtml = chList.length
+      ? chList.map((c) => `<option value="${esc(c.id)}" ${c.id === data.chapter.id ? "selected" : ""}>Ch. ${esc(c.chapter || "?")}</option>`).join("")
+      : `<option value="${esc(data.chapter.id)}" selected>Ch. ${esc(data.chapter.chapter || "?")}</option>`;
+
     mainEl.innerHTML = `
-      <div class="reader-bar">
-        <button type="button" class="btn-d" id="backTitleBtn">← ${esc(data.title.title)}</button>
-        <strong>Chapter ${esc(data.chapter.chapter || "?")}</strong>
-        <div style="display:flex;gap:8px;">
-          ${data.prevChapterId ? `<button type="button" class="btn-d" id="prevChBtn">Prev</button>` : ""}
-          ${data.nextChapterId ? `<button type="button" class="btn-w" id="nextChBtn">Next</button>` : ""}
-        </div>
-      </div>
-      <div class="reader-pages">
+      <div class="reader-pages" id="readerPages">
         ${(data.pages || []).map((p) => `<img src="${esc(p.url)}" alt="Page ${p.index + 1}" loading="lazy" />`).join("")}
       </div>
+      <div class="reader-end-bar">
+        <button type="button" class="btn-d" id="endBackBtn">← Series</button>
+        <div style="display:flex;gap:8px;">
+          ${data.prevChapterId ? `<button type="button" class="btn-d" id="endPrevBtn">‹ Prev</button>` : ""}
+          ${data.nextChapterId ? `<button type="button" class="btn-w" id="endNextBtn">Next ›</button>` : ""}
+        </div>
+      </div>
+      <div class="reader-dock" id="readerDock">
+        <button type="button" class="dock-btn" id="backTitleBtn" title="${esc(data.title.title)}">←</button>
+        <button type="button" class="dock-btn" id="prevChBtn" ${data.prevChapterId ? "" : "disabled"}>‹ Prev</button>
+        <select id="readerChSelect" class="reader-select" aria-label="Select chapter">${optionsHtml}</select>
+        <button type="button" class="dock-btn primary" id="nextChBtn" ${data.nextChapterId ? "" : "disabled"}>Next ›</button>
+      </div>
     `;
-    document.getElementById("backTitleBtn")?.addEventListener("click", () => {
-      location.hash = `#title/${encodeURIComponent(data.title.id)}`;
+
+    const dock = document.getElementById("readerDock");
+    document.getElementById("readerPages")?.addEventListener("click", () => {
+      dock?.classList.toggle("hidden");
     });
-    document.getElementById("prevChBtn")?.addEventListener("click", () => {
-      location.hash = `#read/${encodeURIComponent(data.prevChapterId)}`;
-    });
-    document.getElementById("nextChBtn")?.addEventListener("click", () => {
-      location.hash = `#read/${encodeURIComponent(data.nextChapterId)}`;
+    const goTitle = () => { location.hash = `#title/${encodeURIComponent(data.title.id)}`; };
+    const goPrev = () => { if (data.prevChapterId) location.hash = `#read/${encodeURIComponent(data.prevChapterId)}`; };
+    const goNext = () => { if (data.nextChapterId) location.hash = `#read/${encodeURIComponent(data.nextChapterId)}`; };
+
+    document.getElementById("backTitleBtn")?.addEventListener("click", goTitle);
+    document.getElementById("endBackBtn")?.addEventListener("click", goTitle);
+    document.getElementById("prevChBtn")?.addEventListener("click", goPrev);
+    document.getElementById("endPrevBtn")?.addEventListener("click", goPrev);
+    document.getElementById("nextChBtn")?.addEventListener("click", goNext);
+    document.getElementById("endNextBtn")?.addEventListener("click", goNext);
+    document.getElementById("readerChSelect")?.addEventListener("change", (e) => {
+      location.hash = `#read/${encodeURIComponent(e.target.value)}`;
     });
     window.scrollTo(0, 0);
   } catch (e) {
@@ -177,6 +262,7 @@ async function renderReader(chapterId) {
 
 function route() {
   const h = location.hash || "#home";
+  document.body.classList.toggle("reading-mode", h.startsWith("#read/"));
   if (h.startsWith("#title/")) renderTitle(decodeURIComponent(h.slice(7)));
   else if (h.startsWith("#read/")) renderReader(decodeURIComponent(h.slice(6)));
   else if (h.startsWith("#browse")) renderBrowse(decodeURIComponent(h.split("/")[1] || ""));
