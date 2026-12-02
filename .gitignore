@@ -1,0 +1,13 @@
+node_modules/
+.next/
+dist/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-*
+apps/api/data/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.local
+.DS_Store

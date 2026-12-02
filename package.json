@@ -1,0 +1,18 @@
+{
+  "name": "toontoday",
+  "private": true,
+  "version": "0.1.0",
+  "description": "toontoday - Manga & Manhwa reading web app with aggregation backend service",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@toontoday/api\" --filter \"@toontoday/web\" dev",
+    "dev:api": "pnpm --filter @toontoday/api dev",
+    "dev:web": "pnpm --filter @toontoday/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @toontoday/api test"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
