@@ -24,7 +24,7 @@ function setTab(tab) {
 function cardGrid(items) {
   return `<div class="grid">${items.map((t) => `
     <article class="card" data-title-id="${esc(t.id)}">
-      <img src="${esc(t.coverUrl)}" alt="${esc(t.title)}" loading="lazy" />
+      <img src="${esc(t.coverUrl)}" alt="${esc(t.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.opacity='0.15'" />
       <div class="card-grad">
         <div>${t.status === "ongoing" ? `<span class="badge">Ongoing</span>` : ""}</div>
         <div>
@@ -111,7 +111,7 @@ async function renderTitle(id) {
 
     mainEl.innerHTML = `
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px;">
-        <img src="${esc(detail.coverUrl)}" alt="" style="width:150px;border-radius:12px;object-fit:cover;" />
+        <img src="${esc(detail.coverUrl)}" alt="" referrerpolicy="no-referrer" style="width:150px;border-radius:12px;object-fit:cover;" />
         <div style="flex:1;min-width:220px;">
           <h1 style="margin:0 0 8px;font-size:22px;">${esc(detail.title)}</h1>
           <p style="color:var(--muted);font-size:13px;margin:0 0 12px;">${esc((detail.genres || []).slice(0, 5).join(" • "))}</p>
@@ -199,7 +199,9 @@ async function renderReader(chapterId) {
 
     mainEl.innerHTML = `
       <div class="reader-pages" id="readerPages">
-        ${(data.pages || []).map((p) => `<img src="${esc(p.url)}" alt="Page ${p.index + 1}" loading="lazy" />`).join("")}
+        ${(data.pages || []).length
+          ? data.pages.map((p) => `<img src="${esc(p.url)}" alt="Page ${p.index + 1}" loading="lazy" referrerpolicy="no-referrer" onerror="this.dataset.err='1';this.alt='Failed to load page ${p.index + 1}';" />`).join("")
+          : `<div class="loader" style="min-height:45vh;">No pages available for this chapter (it may be locked or early-access on the source). Try Prev/Next below.</div>`}
       </div>
       <div class="reader-end-bar">
         <button type="button" class="btn-d" id="endBackBtn">← Series</button>
