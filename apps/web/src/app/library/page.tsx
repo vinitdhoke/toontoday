@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Bookmark, Clock, Trash2 } from 'lucide-react';
 import type { BookmarkEntry, ReadingHistoryEntry } from '@toontoday/shared';
 import { api } from '@/lib/api';
+import { Loader } from '@/components/Loader';
 import { useAuth } from '@/components/AuthProvider';
 
 export default function LibraryPage() {
@@ -35,7 +36,11 @@ export default function LibraryPage() {
   };
 
   if (authLoading) {
-    return <div className="h-64 animate-pulse rounded-2xl bg-[#131722]" />;
+    return (
+      <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/[0.06] bg-[#131722]/60">
+        <Loader size="lg" label="Checking session..." />
+      </div>
+    );
   }
 
   if (!user) {
@@ -97,10 +102,8 @@ export default function LibraryPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6 animate-pulse">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="aspect-[3/4] rounded-xl bg-[#131722]" />
-          ))}
+        <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/[0.06] bg-[#131722]/60">
+          <Loader size="lg" label="Loading library..." />
         </div>
       ) : tab === 'bookmarks' ? (
         bookmarks.length === 0 ? (

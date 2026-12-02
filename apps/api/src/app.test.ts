@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { createApp } from './app.js';
 import { isAllowedImageHost, validateProxyTarget } from './routes/proxy.js';
+import { isSuwayomiChapterId, isSuwayomiTitleId } from './providers/suwayomi.js';
 import { signSessionToken, verifySessionToken } from './auth/token.js';
 import { normalizeMangaDexSummary } from './providers/mangadex.js';
 import { config } from './config.js';
@@ -69,6 +70,17 @@ describe('toontoday API', () => {
       }),
     });
     expect(xssRes.status).toBe(400);
+  });
+
+  it('validates Suwayomi IDs and rejects unconfigured Suwayomi image proxy', async () => {
+    expect(isSuwayomiTitleId('suwayomi-42')).toBe(true);
+    expect(isSuwayomiTitleId('suwayomi-abc')).toBe(false);
+    expect(isSuwayomiChapterId('suwayomi-ch-42-10')).toBe(true);
+    expect(isSuwayomiChapterId('suwayomi-ch-42')).toBe(false);
+
+    const app = createApp();
+    const res = await app.request('/api/v1/suwayomi/image?path=/api/v1/manga/1/thumbnail');
+    expect(res.status).toBe(404);
   });
 
   it('normalizes MangaDex manga payload into TitleSummary', () => {

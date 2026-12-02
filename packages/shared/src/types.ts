@@ -35,6 +35,7 @@ export interface TitleDetail extends TitleSummary {
   externalLinks?: {
     mangadex?: string;
     anilist?: string;
+    mal?: string;
   };
 }
 
@@ -74,6 +75,7 @@ export interface DiscoverResponse {
   trendingManhwa: TitleSummary[];
   popularManga: TitleSummary[];
   recentlyUpdated: TitleSummary[];
+  suwayomiLibrary?: TitleSummary[];
 }
 
 export interface SearchResponse {

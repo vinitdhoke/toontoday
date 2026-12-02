@@ -23,7 +23,12 @@ export function createApp() {
   app.use(
     '/api/*',
     cors({
-      origin: config.corsOrigin,
+      origin: (origin) => {
+        const configured = config.corsOrigin;
+        if (!configured || configured === '*') return origin || '*';
+        const allowed = configured.split(',').map((s) => s.trim());
+        return allowed.includes(origin) ? origin : allowed[0];
+      },
       credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization'],

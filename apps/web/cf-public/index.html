@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="referrer" content="no-referrer" />
+  <title>ToonToday — Read Manga &amp; Manhwa Free in HD</title>
+  <meta name="description" content="Read trending manhwa, manga, and webtoons in HD on ToonToday." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <button type="button" class="brand-btn" id="brandHomeBtn">
+        <span class="brand-badge">T</span>
+        <span class="brand-name">ToonToday</span>
+      </button>
+      <nav class="desktop-nav">
+        <button type="button" class="nav-pill active" data-tab="home">Discover</button>
+        <button type="button" class="nav-pill" data-tab="browse">Browse</button>
+        <button type="button" class="nav-pill" data-tab="library">Library</button>
+      </nav>
+      <form id="headerSearchForm" class="header-search-form" role="search">
+        <input id="headerSearchInput" type="search" placeholder="Search manhwa, manga..." aria-label="Search manga" />
+        <button type="submit" class="icon-btn" aria-label="Search">🔍</button>
+      </form>
+    </header>
+
+    <main id="mainContent" class="main-content"></main>
+
+    <nav class="bottom-nav">
+      <button type="button" class="bottom-nav-item active" data-tab="home">🏠<span>Discover</span></button>
+      <button type="button" class="bottom-nav-item" data-tab="browse">🔍<span>Browse</span></button>
+      <button type="button" class="bottom-nav-item" data-tab="library">📚<span>Library</span></button>
+    </nav>
+  </div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

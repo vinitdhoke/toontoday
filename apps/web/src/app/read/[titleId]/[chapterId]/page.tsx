@@ -18,6 +18,7 @@ import type {
   ReadingMode,
 } from '@toontoday/shared';
 import { api } from '@/lib/api';
+import { Loader } from '@/components/Loader';
 import { useAuth } from '@/components/AuthProvider';
 
 type FitMode = 'width' | 'height' | 'original';
@@ -191,7 +192,7 @@ export default function ReaderPage({
   if (loading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
+        <Loader size="lg" label="Loading chapter..." />
       </div>
     );
   }
@@ -446,34 +447,63 @@ export default function ReaderPage({
         )}
       </div>
 
-      {/* Bottom Chapter Footer / Page Scrubber */}
+      {/* Bottom Chapter & Page Navigation */}
       {hudVisible && (
-        <div className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 bg-[#0b0d12]/90 px-4 py-2.5 backdrop-blur-md">
+        <div className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#090b10]/95 px-4 py-2.5 backdrop-blur-md">
           {mode !== 'vertical' ? (
-            <div className="flex flex-1 items-center gap-3">
-              <span className="text-xs font-medium text-gray-300">
-                Page {currentPage + 1} / {data.pages.length}
+            <div className="flex flex-1 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={currentPage === 0 && !data.prevChapterId}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-35"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Prev Page
+              </button>
+
+              <span className="shrink-0 text-xs font-medium text-gray-300">
+                {currentPage + 1} / {data.pages.length}
               </span>
+
               <input
                 type="range"
                 min={0}
                 max={Math.max(0, data.pages.length - 1)}
                 value={currentPage}
                 onChange={(e) => setCurrentPage(Number(e.target.value))}
-                className="flex-1 max-w-md"
+                className="hidden flex-1 max-w-sm sm:block"
               />
+
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={currentPage + step >= data.pages.length && !data.nextChapterId}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-35"
+              >
+                Next Page
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           ) : (
             <span className="text-xs text-gray-400">
-              {data.pages.length} pages • Click anywhere to toggle HUD
+              {data.pages.length} pages · Click anywhere to toggle HUD
             </span>
           )}
 
           <div className="flex items-center gap-2">
+            {data.prevChapterId && (
+              <Link
+                href={`/read/${titleId}/${data.prevChapterId}`}
+                className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-gray-200 transition hover:bg-white/15"
+              >
+                ← Prev Chapter
+              </Link>
+            )}
             {data.nextChapterId ? (
               <Link
                 href={`/read/${titleId}/${data.nextChapterId}`}
-                className="rounded-xl bg-indigo-500 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+                className="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-1.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110"
               >
                 Next Chapter →
               </Link>

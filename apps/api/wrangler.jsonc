@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "toontoday-service",
+  "main": "src/worker.ts",
+  "compatibility_date": "2024-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "a7735fdf869856ba44289922fde4605d",
+  "vars": {
+    "NODE_ENV": "production",
+    "CORS_ORIGIN": "*",
+    "PUBLIC_API_URL": "https://toontoday-service.bintoonime.workers.dev",
+    "FRONTEND_URL": "https://toontoday.bintoonime.workers.dev"
+  }
+}

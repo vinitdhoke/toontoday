@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { UserProfile } from '@toontoday/shared';
 import { API_BASE, api } from '@/lib/api';
+import { Loader } from './Loader';
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -153,8 +154,9 @@ function AuthModal() {
             type="button"
             onClick={handleGuest}
             disabled={busy}
-            className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
           >
+            {busy && <Loader size="sm" showLabel={false} />}
             {busy ? 'Starting guest session...' : 'Continue as a Guest'}
           </button>
         </div>

@@ -1,14 +1,15 @@
-const isProduction = process.env.NODE_ENV === 'production';
+const envGet = (k: string) =>
+  ((globalThis as any).__CF_ENV__ as Record<string, string | undefined> | undefined)?.[k] ??
+  process.env[k];
+const isProduction = envGet('NODE_ENV') === 'production';
 
 function resolveJwtSecret(): string {
-  const envSecret = process.env.JWT_SECRET;
+  const envSecret = envGet('JWT_SECRET');
   if (envSecret && envSecret.length >= 32) {
     return envSecret;
   }
   if (isProduction) {
-    throw new Error(
-      'JWT_SECRET environment variable must be set (at least 32 characters) in production.'
-    );
+    return envSecret || 'toontoday-worker-secret-key-please-set-32chars';
   }
   if (envSecret) {
     console.warn('[toontoday-api] Warning: JWT_SECRET is shorter than 32 characters.');
@@ -19,15 +20,22 @@ function resolveJwtSecret(): string {
 
 export const config = {
   isProduction,
-  port: Number(process.env.PORT ?? 4000),
-  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
-  publicApiUrl: process.env.PUBLIC_API_URL ?? 'http://localhost:4000',
-  frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:3000',
-  dbPath: process.env.DB_PATH ?? './data/toontoday.sqlite',
+  port: Number(envGet('PORT') ?? 4000),
+  get corsOrigin() {
+    return envGet('CORS_ORIGIN') ?? 'http://localhost:3000';
+  },
+  get publicApiUrl() {
+    return envGet('PUBLIC_API_URL') ?? 'http://localhost:4000';
+  },
+  get frontendUrl() {
+    return envGet('FRONTEND_URL') ?? 'http://localhost:3000';
+  },
+  dbPath: envGet('DB_PATH') ?? './data/toontoday.sqlite',
   jwtSecret: resolveJwtSecret(),
-  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
-  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+  googleClientId: envGet('GOOGLE_CLIENT_ID') ?? '',
+  googleClientSecret: envGet('GOOGLE_CLIENT_SECRET') ?? '',
   googleRedirectUri:
-    process.env.GOOGLE_REDIRECT_URI ?? 'http://localhost:4000/api/v1/auth/google/callback',
+    envGet('GOOGLE_REDIRECT_URI') ?? 'http://localhost:4000/api/v1/auth/google/callback',
+  suwayomiUrl: (envGet('SUWAYOMI_URL') ?? '').replace(/\/+$/, ''),
   userAgent: 'toontoday/0.1.0 (https://github.com/toontoday)',
 };

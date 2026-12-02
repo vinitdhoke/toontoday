@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, Search } from 'lucide-react';
 import type { ContentFormat, PublicationStatus, TitleSummary } from '@toontoday/shared';
 import { api } from '@/lib/api';
+import { Loader } from '@/components/Loader';
 import { TitleCard } from '@/components/TitleCard';
 
 const GENRES = [
@@ -190,15 +191,17 @@ function BrowseContent() {
       </div>
 
       <div className="flex items-center justify-between text-sm text-gray-400">
-        <span>{loading ? 'Searching...' : `${total.toLocaleString()} titles found`}</span>
+        {loading ? (
+          <Loader size="sm" label="Searching..." showLabel />
+        ) : (
+          <span>{`${total.toLocaleString()} titles found`}</span>
+        )}
         <span>Page {page}</span>
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 animate-pulse">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="aspect-[3/4] rounded-xl bg-[#131722]" />
-          ))}
+        <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-white/[0.06] bg-[#131722]/60">
+          <Loader size="lg" label="Loading titles..." />
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#131722] p-12 text-center text-gray-400">
@@ -236,7 +239,13 @@ function BrowseContent() {
 
 export default function BrowsePage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-[#131722]" />}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-white/[0.06] bg-[#131722]/60">
+          <Loader size="lg" label="Loading browse..." />
+        </div>
+      }
+    >
       <BrowseContent />
     </Suspense>
   );

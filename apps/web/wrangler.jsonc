@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "toontoday",
+  "compatibility_date": "2024-11-01",
+  "account_id": "a7735fdf869856ba44289922fde4605d",
+  "assets": {
+    "directory": "./cf-public",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application"
+  }
+}

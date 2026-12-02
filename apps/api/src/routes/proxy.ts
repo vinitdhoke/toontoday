@@ -2,11 +2,23 @@ import { Hono } from 'hono';
 import { config } from '../config.js';
 
 const ALLOWED_HOST_SUFFIXES = [
+  'mangadex.org',
   'uploads.mangadex.org',
+  '.mangadex.org',
   '.mangadex.network',
   's4.anilist.co',
   'cdn.myanimelist.net',
+  'cdn.asurascans.com',
+  'gg.asuracomic.net',
+  'cdn.flamecomics.xyz',
 ];
+
+function getRefererForHost(hostname: string): string {
+  const lower = hostname.toLowerCase();
+  if (lower.includes('asura')) return 'https://asuracomic.net/';
+  if (lower.includes('flamecomics')) return 'https://flamecomics.xyz/';
+  return 'https://mangadex.org/';
+}
 
 export function isAllowedImageHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -56,17 +68,39 @@ proxyRoutes.get('/image', async (c) => {
   }
 
   try {
-    const upstream = await fetch(check.toString(), {
-      redirect: 'error', // Prevent SSRF via open redirects on allowed hosts
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        'User-Agent': config.userAgent,
-        Referer: 'https://mangadex.org/',
-      },
-    });
+    let targetUrl = check;
+    let upstream: Response | null = null;
+    for (let hop = 0; hop < 3; hop += 1) {
+      upstream = await fetch(targetUrl.toString(), {
+        redirect: 'manual', // Validate every redirect hop against allowlist to prevent SSRF
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          Referer: getRefererForHost(targetUrl.hostname),
+        },
+      });
 
-    if (!upstream.ok || !upstream.body) {
-      return c.json({ error: `Upstream returned ${upstream.status}` }, 502);
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get('location');
+        if (!location) break;
+        const resolved = new URL(location, targetUrl).toString();
+        const nextCheck = validateProxyTarget(resolved);
+        if (!(nextCheck instanceof URL)) {
+          // MangaDex blocks Cloudflare Worker IPs by redirecting to mangadex.org; let the client fetch directly
+          if (check.hostname === 'uploads.mangadex.org' || check.hostname.endsWith('.mangadex.network')) {
+            return c.redirect(check.toString(), 302);
+          }
+          return c.json({ error: `Redirect target not allowlisted: ${new URL(resolved).hostname}` }, 403);
+        }
+        targetUrl = nextCheck;
+        continue;
+      }
+      break;
+    }
+
+    if (!upstream || !upstream.ok || !upstream.body) {
+      return c.json({ error: `Upstream returned ${upstream?.status ?? 502}` }, 502);
     }
 
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();

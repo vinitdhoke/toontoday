@@ -13,23 +13,47 @@ import type {
 } from '@toontoday/shared';
 
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://toontoday-service.bintoonime.workers.dev/api/v1';
+
+let inFlightRequests = 0;
+const pendingListeners = new Set<(count: number) => void>();
+
+function notifyPendingListeners() {
+  for (const listener of pendingListeners) {
+    listener(inFlightRequests);
+  }
+}
+
+export function subscribePendingRequests(listener: (count: number) => void): () => void {
+  pendingListeners.add(listener);
+  listener(inFlightRequests);
+  return () => {
+    pendingListeners.delete(listener);
+  };
+}
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
+  inFlightRequests += 1;
+  notifyPendingListeners();
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`API ${res.status}: ${text || res.statusText}`);
+    }
+    return (await res.json()) as T;
+  } finally {
+    inFlightRequests = Math.max(0, inFlightRequests - 1);
+    notifyPendingListeners();
   }
-  return (await res.json()) as T;
 }
 
 export const api = {
@@ -59,9 +83,10 @@ export const api = {
 
   getChapters: (
     id: string,
-    opts?: { order?: 'asc' | 'desc'; page?: number; limit?: number }
+    opts?: { language?: string; order?: 'asc' | 'desc'; page?: number; limit?: number }
   ) => {
     const sp = new URLSearchParams();
+    if (opts?.language) sp.set('language', opts.language);
     if (opts?.order) sp.set('order', opts.order);
     if (opts?.page) sp.set('page', String(opts.page));
     if (opts?.limit) sp.set('limit', String(opts.limit));
