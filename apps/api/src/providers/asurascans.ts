@@ -136,10 +136,10 @@ export async function searchAsuraSeries(params: {
 export async function getAsuraDetail(id: string): Promise<TitleDetail> {
   const slug = id.replace(/^asura:/, '');
   return cached(`asura:detail:${slug}`, 1000 * 60 * 15, async () => {
-    const data = await fetchAsuraJson<{ data?: AsuraSeriesRaw } & AsuraSeriesRaw>(
+    const data = await fetchAsuraJson<{ series?: AsuraSeriesRaw; data?: AsuraSeriesRaw } & AsuraSeriesRaw>(
       `/series/${encodeURIComponent(slug)}`
     );
-    const raw = data.data ?? data;
+    const raw = data.series ?? data.data ?? data;
     const summary = normalizeAsuraSummary(raw);
     return {
       ...summary,

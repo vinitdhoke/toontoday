@@ -65,26 +65,20 @@ async function renderHome() {
 
 async function renderBrowse(q = "") {
   setTab("browse");
+  const headerInput = document.getElementById("headerSearchInput");
+  if (headerInput) headerInput.value = q;
   mainEl.innerHTML = `
-    <h2 class="section-title">Browse &amp; Search</h2>
-    <form id="sForm" style="display:flex;gap:8px;margin-bottom:16px;">
-      <input id="sInput" type="search" value="${esc(q)}" placeholder="Search Solo Leveling, Omniscient Reader..." style="flex:1;padding:10px 14px;border-radius:999px;border:1px solid #262628;background:var(--card);color:#fff;" />
-      <button type="submit" class="btn-w">Search</button>
-    </form>
+    <h2 class="section-title">${q ? `Results for "${esc(q)}"` : "Browse Catalog"}</h2>
     <div id="sRes"><div class="loader">Searching...</div></div>
   `;
-  const run = async (query) => {
-    const resEl = document.getElementById("sRes");
-    resEl.innerHTML = `<div class="loader">Searching...</div>`;
-    const data = await api(`/search?q=${encodeURIComponent(query)}&limit=20`);
+  const resEl = document.getElementById("sRes");
+  try {
+    const data = await api(`/search?q=${encodeURIComponent(q)}&limit=20`);
     resEl.innerHTML = data.items?.length ? cardGrid(data.items) : `<p style="color:var(--muted);">No results.</p>`;
     bindCards(resEl);
-  };
-  document.getElementById("sForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    run(document.getElementById("sInput").value.trim());
-  });
-  run(q);
+  } catch (e) {
+    resEl.innerHTML = `<p style="color:#ff453a;">Search failed: ${esc(e.message)}</p>`;
+  }
 }
 
 function renderLibrary() {
@@ -109,9 +103,11 @@ async function renderTitle(id) {
     const firstCh = allChapters[allChapters.length - 1] || allChapters[0];
     const latestCh = allChapters[0];
     let sortDesc = true;
-    let filterText = "";
-    let pageIdx = 0;
-    const PAGE_SIZE = 50;
+    let visibleCount = 20;
+    const STEP = 20;
+    const jumpOptions = allChapters
+      .map((c) => `<option value="${esc(c.id)}">Ch. ${esc(c.chapter || "?")}${c.title ? ` — ${esc(c.title)}` : ""}</option>`)
+      .join("");
 
     mainEl.innerHTML = `
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px;">
@@ -129,43 +125,16 @@ async function renderTitle(id) {
       </div>
       <h2 class="section-title">Chapters (${allChapters.length})</h2>
       <div class="chap-toolbar">
-        <input id="chapFilterInput" class="chap-filter" type="search" placeholder="Jump to chapter # or title..." />
+        ${allChapters.length ? `<select id="chapJumpSelect" class="reader-select" style="flex:1;max-width:260px;padding:9px 14px;" aria-label="Jump to chapter"><option value="">Jump to chapter...</option>${jumpOptions}</select>` : ""}
         <button type="button" id="chapSortBtn" class="btn-d">Newest ↓</button>
       </div>
-      <div id="chapRanges" class="chap-ranges"></div>
       <div id="chapList"></div>
+      <div id="chapMoreWrap" style="text-align:center;margin-top:12px;"></div>
     `;
 
     const drawChapters = () => {
       const ordered = sortDesc ? allChapters : [...allChapters].reverse();
-      const q = filterText.trim().toLowerCase();
-      const filtered = q
-        ? ordered.filter((c) => `${c.chapter || ""} ${c.title || ""}`.toLowerCase().includes(q))
-        : ordered;
-
-      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-      if (pageIdx >= totalPages) pageIdx = 0;
-
-      const rangesEl = document.getElementById("chapRanges");
-      if (filtered.length > PAGE_SIZE) {
-        rangesEl.innerHTML = Array.from({ length: totalPages }, (_, i) => {
-          const slice = filtered.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE);
-          const a = slice[0]?.chapter || String(i * PAGE_SIZE + 1);
-          const b = slice[slice.length - 1]?.chapter || String((i + 1) * PAGE_SIZE);
-          const label = a === b ? `Ch. ${a}` : `${a} – ${b}`;
-          return `<button type="button" class="range-pill ${i === pageIdx ? "active" : ""}" data-page="${i}">${esc(label)}</button>`;
-        }).join("");
-        rangesEl.querySelectorAll("[data-page]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            pageIdx = Number(btn.dataset.page);
-            drawChapters();
-          });
-        });
-      } else {
-        rangesEl.innerHTML = "";
-      }
-
-      const visible = filtered.slice(pageIdx * PAGE_SIZE, (pageIdx + 1) * PAGE_SIZE);
+      const visible = ordered.slice(0, visibleCount);
       const listEl = document.getElementById("chapList");
       listEl.innerHTML = visible.length
         ? visible.map((c) => `
@@ -173,23 +142,33 @@ async function renderTitle(id) {
               <span><strong>Chapter ${esc(c.chapter || "?")}</strong> ${c.title ? `— ${esc(c.title)}` : ""}</span>
               <span style="color:var(--muted);font-size:12px;">${esc(c.scanlationGroup || "")}</span>
             </div>`).join("")
-        : `<p style="color:var(--muted);">No matching chapters.</p>`;
+        : `<p style="color:var(--muted);">No chapters available.</p>`;
 
       listEl.querySelectorAll("[data-ch-id]").forEach((el) => {
         el.addEventListener("click", () => { location.hash = `#read/${encodeURIComponent(el.dataset.chId)}`; });
       });
+
+      const moreWrap = document.getElementById("chapMoreWrap");
+      const remaining = ordered.length - visible.length;
+      if (remaining > 0) {
+        moreWrap.innerHTML = `<button type="button" id="chapShowMoreBtn" class="btn-d">Show More (${Math.min(STEP, remaining)} of ${remaining} left)</button>`;
+        document.getElementById("chapShowMoreBtn")?.addEventListener("click", () => {
+          visibleCount += STEP;
+          drawChapters();
+        });
+      } else {
+        moreWrap.innerHTML = "";
+      }
     };
 
     drawChapters();
-    document.getElementById("chapFilterInput")?.addEventListener("input", (e) => {
-      filterText = e.target.value;
-      pageIdx = 0;
-      drawChapters();
+    document.getElementById("chapJumpSelect")?.addEventListener("change", (e) => {
+      if (e.target.value) location.hash = `#read/${encodeURIComponent(e.target.value)}`;
     });
     document.getElementById("chapSortBtn")?.addEventListener("click", (e) => {
       sortDesc = !sortDesc;
       e.target.textContent = sortDesc ? "Newest ↓" : "Oldest ↑";
-      pageIdx = 0;
+      visibleCount = STEP;
       drawChapters();
     });
     document.getElementById("readFirstBtn")?.addEventListener("click", () => {
