@@ -11,3 +11,9 @@ next-env.d.ts
 .env
 .env.local
 .DS_Store
+.open-next/
+.wrangler/
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties

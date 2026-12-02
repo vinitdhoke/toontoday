@@ -2,9 +2,7 @@ import { Hono } from 'hono';
 import { config } from '../config.js';
 
 const ALLOWED_HOST_SUFFIXES = [
-  'mangadex.org',
   'uploads.mangadex.org',
-  '.mangadex.org',
   '.mangadex.network',
   's4.anilist.co',
   'cdn.myanimelist.net',
@@ -100,11 +98,17 @@ proxyRoutes.get('/image', async (c) => {
     }
 
     if (!upstream || !upstream.ok || !upstream.body) {
+      if (check.hostname === 'uploads.mangadex.org' || check.hostname.endsWith('.mangadex.network')) {
+        return c.redirect(check.toString(), 302);
+      }
       return c.json({ error: `Upstream returned ${upstream?.status ?? 502}` }, 502);
     }
 
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
     if (!contentType.startsWith('image/')) {
+      if (check.hostname === 'uploads.mangadex.org' || check.hostname.endsWith('.mangadex.network')) {
+        return c.redirect(check.toString(), 302);
+      }
       return c.json({ error: 'Upstream response is not an image' }, 502);
     }
 
